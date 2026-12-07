@@ -234,6 +234,17 @@ void* cpu_scheduler_thread_func(void* arg) {
                 if (running_proc->response_time < 0) running_proc->response_time = 0;
             }
 
+            // ====================================================================
+            // [FASE II - AÑADIDO AQUÍ] ACCESO A MEMORIA (HOOK MMU)
+            // Se ejecuta SÍNCRONAMENTE antes de consumir el tick de CPU.
+            // Calcula el índice basado en el avance del proceso.
+            // ====================================================================
+            {
+                int indice_ref = running_proc->burst_time - running_proc->tiempo_restante;
+                mmu_acceder_pagina(running_proc->pid, indice_ref, clock_ticks);
+            }
+            // ====================================================================
+
             // Consumo de 1 unidad de ráfaga
             running_proc->tiempo_restante--;
             cpu_busy_ticks++;
@@ -253,6 +264,10 @@ void* cpu_scheduler_thread_func(void* arg) {
                 running_proc->turnaround_time = running_proc->completion_time - running_proc->arrival_time;
                 running_proc->waiting_time = running_proc->turnaround_time - running_proc->burst_time;
                 if (running_proc->waiting_time < 0) running_proc->waiting_time = 0;
+
+                //LIBERACIÓN DE MEMORIA
+                // Cuando el proceso muere, sus marcos en RAM pasan a FREE.
+                mmu_liberar_proceso(running_proc->pid);
 
                 // Mover al final de la lista de procesos terminados para mantener orden correlativo
                 running_proc->siguiente = NULL;

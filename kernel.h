@@ -106,4 +106,11 @@ int cargar_archivo_batch(const char* ruta_archivo);
 // Hilo CLI
 void* cli_thread_func(void* arg);
 
+// Funciones del subsistema de memoria (MMU)
+void mmu_init(void);
+void mmu_destroy(void);
+void mmu_registrar_proceso(int pid, int burst_time, int tam_kb);
+void mmu_acceder_pagina(int pid, int indice_ref, int clock_tick);
+void mmu_liberar_proceso(int pid);
+
 #endif // KERNEL_H

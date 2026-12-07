@@ -56,6 +56,8 @@ void kernel_init(void) {
     rr_quantum = 2;
     sim_running = 0;
     sim_exit = 0;
+
+    mmu_init(); //Nuevo de la parte 2
 }
 
 // Función auxiliar para liberar una lista enlazada de PCBs
@@ -102,6 +104,8 @@ void kernel_destroy(void) {
     batch_queue = NULL;
 
     liberar_gantt();
+
+    mmu_destroy(); // Nuevo de la parte 2
 
     pthread_mutex_destroy(&sistema_mutex);
 }
@@ -240,14 +244,13 @@ int cargar_archivo_batch(const char* ruta_archivo) {
 
     while (fgets(linea, sizeof(linea), f) != NULL) {
         char* l = trim(linea);
-        // Ignorar comentarios o líneas en blanco
         if (l[0] == '#' || l[0] == '\0') {
             continue;
         }
 
-        // Parsear: NOMBRE, BURST, PRIORIDAD, ARRIVAL
         char nombre[50];
-        int burst = 0, prioridad = 3, arrival = 0;
+        int burst = 0, prioridad = 3, arrival = 0, tam_kb = 0;
+        char* endptr;
 
         char* token = strtok(l, ",");
         if (!token) continue;
@@ -255,29 +258,35 @@ int cargar_archivo_batch(const char* ruta_archivo) {
 
         token = strtok(NULL, ",");
         if (!token) continue;
-        burst = atoi(trim(token));
+        burst = (int)strtol(trim(token), &endptr, 10);
+        if (*endptr != '\0' || burst <= 0) continue;
 
         token = strtok(NULL, ",");
         if (!token) continue;
-        prioridad = atoi(trim(token));
+        prioridad = (int)strtol(trim(token), &endptr, 10);
+        if (*endptr != '\0' || prioridad < 1 || prioridad > 5) prioridad = 3;
 
         token = strtok(NULL, ",");
         if (!token) continue;
-        arrival = atoi(trim(token));
+        arrival = (int)strtol(trim(token), &endptr, 10);
+        if (*endptr != '\0' || arrival < 0) arrival = 0;
 
-        if (burst <= 0) continue;
-        if (prioridad < 1 || prioridad > 5) prioridad = 3;
-        if (arrival < 0) arrival = 0;
+        token = strtok(NULL, ",");
+        if (!token) continue;
+        tam_kb = (int)strtol(trim(token), &endptr, 10);
+        if (*endptr != '\0' || tam_kb <= 0) continue;
 
         PCB* nuevo = crear_pcb(nombre, burst, prioridad, arrival);
         if (!nuevo) continue;
+
+        mmu_registrar_proceso(nuevo->pid, nuevo->burst_time, tam_kb);
 
         // Si el tiempo de llegada es menor o igual al tick actual, entra a READY inmediatamente
         if (arrival <= clock_ticks) {
             nuevo->estado = ESTADO_READY;
             encolar_ready(nuevo);
         } else {
-            // Si es para un tiempo futuro, va a la cola de pendientes por lote (batch_queue)
+        // Si es para un tiempo futuro, va a la cola de pendientes por lote (batch_queue)
             nuevo->estado = ESTADO_NEW;
             encolar_batch(nuevo);
         }

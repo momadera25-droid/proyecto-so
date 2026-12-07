@@ -122,7 +122,8 @@ void* cli_thread_func(void* arg) {
             if (token_count < 3 || token_count > 4) {
                 printf("[ERROR DE SINTAXIS]: Cantidad o tipo de parametros invalido.\n");
                 printf("Uso correcto: create <nombre> <burst> [prioridad]\n");
-            } else {
+            } 
+            else {
                 char *nombre = tokens[1];
                 char *endptr_burst, *endptr_prio;
                 long burst = strtol(tokens[2], &endptr_burst, 10);
