@@ -58,6 +58,66 @@ typedef struct SegmentoGantt {
 } SegmentoGantt;
 
 /* ============================================================================
+ * SUBSISTEMA DE GESTIÓN DE MEMORIA (MMU - FASE II)
+ * Diseño desacoplado: el PCB permanece intacto y las estructuras de memoria se
+ * vinculan lógicamente mediante el PID del proceso.
+ * ============================================================================
+ */
+#define RAM_TOTAL_KB 64                         // Capacidad total fija de RAM (64 KB)
+#define PAGE_SIZE_KB 8                          // Tamaño fijo de página/marco (8 KB)
+#define TOTAL_MARCOS (RAM_TOTAL_KB / PAGE_SIZE_KB) // 8 marcos físicos (0..7)
+#define MAX_MARCOS_PROCESO 3                    // Conjunto residente fijo por proceso
+
+// Políticas de reemplazo de páginas soportadas
+typedef enum {
+    REPL_FIFO,          // First-In, First-Out (por defecto al iniciar)
+    REPL_LRU            // Least Recently Used
+} PoliticaReemplazo;
+
+// Representación de un marco físico en la Memoria Principal (RAM)
+typedef struct {
+    int ocupado;            // 0 = FREE, 1 = Ocupado
+    int pid;                // PID propietario (-1 si está FREE)
+    int num_pagina;         // Número de página lógica alojada (-1 si FREE)
+    int tick_carga;         // Tick (1-based) en que se cargó la página (para FIFO)
+    int tick_ultimo_uso;    // Último tick (1-based) en que fue referenciada (para LRU)
+} MarcoRAM;
+
+// Entrada individual de la Tabla de Páginas de un proceso
+typedef struct {
+    int marco_fisico;       // Marco físico asignado en RAM (-1 si no reside en RAM)
+    int presente;           // Bit de Presencia (P): 1 = En RAM, 0 = En disco / no cargada
+    int tick_carga;         // Tick (1-based) de carga inicial del residente actual
+    int tick_ultimo_uso;    // Tick (1-based) del último acceso (Hit o carga)
+} PageTableEntry;
+
+// Tabla de Páginas y secuencia de referencias vinculada a un proceso por su PID
+typedef struct PageTable {
+    int pid;                    // PID del proceso propietario
+    int tam_kb;                 // Tamaño lógico solicitado en KB
+    int total_paginas;          // ceil(tam_kb / 8.0)
+    int burst_time;             // Longitud de la secuencia de referencias (1 a 1 con CPU)
+    int marcos_asignados;       // Cantidad actual de marcos ocupados en RAM (0..3)
+    PageTableEntry* entradas;   // Arreglo dinámico de tamaño total_paginas
+    int* ref_string;            // Secuencia aleatoria de referencias de longitud burst_time
+    struct PageTable* siguiente;// Puntero para lista enlazada de tablas por PID
+} PageTable;
+
+// Registro cronológico de eventos de acceso a memoria (Hits, Faults y Reemplazos)
+typedef struct EventoMemoria {
+    int tick;                   // Tick (1-based) en que ocurrió el acceso
+    int pid;                    // PID que solicitó la página
+    char nombre_proc[50];       // Nombre simbólico del proceso
+    int pagina_solicitada;      // Número de página lógica accedida
+    int es_hit;                 // 1 = Page Hit, 0 = Page Fault
+    int marco_asignado;         // Marco físico usado (-1 si no había marco libre)
+    int hubo_reemplazo;         // 1 = Expulsó página víctima, 0 = Asignación en marco libre o Hit
+    int pagina_victima;         // Página expulsada si hubo_reemplazo == 1 (-1 en otro caso)
+    PoliticaReemplazo politica; // Política activa en el momento del evento
+    struct EventoMemoria* siguiente;
+} EventoMemoria;
+
+/* ============================================================================
  * DECLARACIÓN DE VARIABLES GLOBALES COMPARTIDAS ENTRE HILOS
  * (Protegidas obligatoriamente mediante sistema_mutex)
  * ============================================================================
@@ -106,11 +166,19 @@ int cargar_archivo_batch(const char* ruta_archivo);
 // Hilo CLI
 void* cli_thread_func(void* arg);
 
-#endif // KERNEL_H
-
 // Funciones del subsistema de memoria (MMU)
 void mmu_init(void);
 void mmu_destroy(void);
 void mmu_registrar_proceso(int pid, int burst_time, int tam_kb);
 void mmu_acceder_pagina(int pid, int indice_ref, int clock_tick);
 void mmu_liberar_proceso(int pid);
+
+// Funciones de configuración e inspección de la MMU (para integración CLI)
+int mmu_set_politica(const char* algoritmo);
+PoliticaReemplazo mmu_get_politica(void);
+PageTable* mmu_buscar_pagetable(int pid);
+void mmu_imprimir_ram(void);
+int mmu_imprimir_pagetable(int pid);
+void mmu_imprimir_pagefaults(void);
+
+#endif // KERNEL_H

@@ -24,6 +24,6 @@ mmu.o: mmu.c kernel.h
 	$(CC) $(CFLAGS) -c mmu.c
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	del /Q $(OBJS) $(TARGET) 2>nul || rm -f $(OBJS) $(TARGET)
 
 .PHONY: all clean
