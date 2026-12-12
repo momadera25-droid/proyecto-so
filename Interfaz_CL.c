@@ -101,17 +101,21 @@ void* cli_thread_func(void* arg) {
                 printf("[ERROR DE SINTAXIS]: El comando 'help' no recibe parametros.\n");
             } else {
                 printf("\n--- MANUAL DE COMANDOS DE LA CLI ---\n");
-                printf("  create <nombre> <burst> [prioridad] : Crea un nuevo proceso (prioridad 1-5, por defecto 3)\n");
-                printf("  load <archivo>                     : Carga un archivo de traza por lotes (batch mode)\n");
-                printf("  ps                                 : Lista el estado actual de todos los procesos\n");
-                printf("  pcb <PID>                          : Muestra el detalle extendido del Bloque de Control de Proceso\n");
-                printf("  set_sched <RR|SRTF> [quantum]      : Cambia la politica del planificador (defecto RR quantum 2)\n");
-                printf("  set_speed <ms_por_tick>            : Ajusta la velocidad del reloj simulado (50 a 5000 ms)\n");
-                printf("  start                              : Inicia o reanuda la ejecucion de la CPU\n");
-                printf("  pause                              : Detiene temporalmente el reloj para inspeccion estatica\n");
-                printf("  gantt                              : Imprime el Diagrama de Gantt acumulado en formato texto\n");
-                printf("  stats                              : Despliega las metricas de rendimiento del sistema\n");
-                printf("  exit                               : Detiene los hilos y cierra la simulacion de forma limpia\n\n");
+                printf("  create <nombre> <burst> <tam_kb> [prioridad] : Crea un nuevo proceso (tamano en KB, prio 1-5)\n");
+                printf("  load <archivo>                               : Carga un archivo de traza por lotes (5 columnas)\n");
+                printf("  ps                                           : Lista el estado actual de todos los procesos\n");
+                printf("  pcb <PID>                                    : Muestra el detalle extendido del PCB\n");
+                printf("  set_sched <RR|SRTF> [quantum]                : Cambia la politica del planificador (defecto RR q=2)\n");
+                printf("  set_repl <FIFO|LRU>                          : Cambia la politica de reemplazo (defecto FIFO)\n");
+                printf("  set_speed <ms_por_tick>                      : Ajusta la velocidad del reloj simulado (50-5000 ms)\n");
+                printf("  start                                        : Inicia o reanuda la ejecucion de la CPU\n");
+                printf("  pause                                        : Detiene temporalmente el reloj para inspeccion\n");
+                printf("  mem                                          : Muestra el mapa fisico de los 8 marcos de RAM\n");
+                printf("  pagetable <PID>                              : Muestra la Tabla de Paginas y secuencia del PID\n");
+                printf("  pagefaults                                   : Muestra el historial de hits, fallos y reemplazos\n");
+                printf("  gantt                                        : Imprime el Diagrama de Gantt acumulado\n");
+                printf("  stats                                        : Despliega las metricas de rendimiento del sistema\n");
+                printf("  exit                                         : Detiene los hilos y cierra limpiamente\n\n");
             }
         }
 
