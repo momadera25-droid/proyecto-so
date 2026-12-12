@@ -229,8 +229,8 @@ static char* trim(char* str) {
  * Modo por lotes: Lee un archivo de traza estructurado e inserta masivamente
  * los procesos en el sistema respetando sus tiempos simulados de llegada.
  * Formato esperado:
- *   # NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME
- *   Job_A, 4, 2, 0
+ *   # NOMBRE, BURST_TIME, PRIORIDAD, ARRIVAL_TIME, TAM_KB
+ *   Job_Alpha, 6, 1, 0, 40
  * ============================================================================
  */
 int cargar_archivo_batch(const char* ruta_archivo) {

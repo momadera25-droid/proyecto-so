@@ -101,43 +101,52 @@ void* cli_thread_func(void* arg) {
                 printf("[ERROR DE SINTAXIS]: El comando 'help' no recibe parametros.\n");
             } else {
                 printf("\n--- MANUAL DE COMANDOS DE LA CLI ---\n");
-                printf("  create <nombre> <burst> [prioridad] : Crea un nuevo proceso (prioridad 1-5, por defecto 3)\n");
-                printf("  load <archivo>                     : Carga un archivo de traza por lotes (batch mode)\n");
-                printf("  ps                                 : Lista el estado actual de todos los procesos\n");
-                printf("  pcb <PID>                          : Muestra el detalle extendido del Bloque de Control de Proceso\n");
-                printf("  set_sched <RR|SRTF> [quantum]      : Cambia la politica del planificador (defecto RR quantum 2)\n");
-                printf("  set_speed <ms_por_tick>            : Ajusta la velocidad del reloj simulado (50 a 5000 ms)\n");
-                printf("  start                              : Inicia o reanuda la ejecucion de la CPU\n");
-                printf("  pause                              : Detiene temporalmente el reloj para inspeccion estatica\n");
-                printf("  gantt                              : Imprime el Diagrama de Gantt acumulado en formato texto\n");
-                printf("  stats                              : Despliega las metricas de rendimiento del sistema\n");
-                printf("  exit                               : Detiene los hilos y cierra la simulacion de forma limpia\n\n");
+                printf("  create <nombre> <burst> <tam_kb> [prioridad] : Crea un nuevo proceso (tamano en KB, prio 1-5)\n");
+                printf("  load <archivo>                               : Carga un archivo de traza por lotes (5 columnas)\n");
+                printf("  ps                                           : Lista el estado actual de todos los procesos\n");
+                printf("  pcb <PID>                                    : Muestra el detalle extendido del PCB\n");
+                printf("  set_sched <RR|SRTF> [quantum]                : Cambia la politica del planificador (defecto RR q=2)\n");
+                printf("  set_repl <FIFO|LRU>                          : Cambia la politica de reemplazo (defecto FIFO)\n");
+                printf("  set_speed <ms_por_tick>                      : Ajusta la velocidad del reloj simulado (50-5000 ms)\n");
+                printf("  start                                        : Inicia o reanuda la ejecucion de la CPU\n");
+                printf("  pause                                        : Detiene temporalmente el reloj para inspeccion\n");
+                printf("  mem                                          : Muestra el mapa fisico de los 8 marcos de RAM\n");
+                printf("  pagetable <PID>                              : Muestra la Tabla de Paginas y secuencia del PID\n");
+                printf("  pagefaults                                   : Muestra el historial de hits, fallos y reemplazos\n");
+                printf("  gantt                                        : Imprime el Diagrama de Gantt acumulado\n");
+                printf("  stats                                        : Despliega las metricas de rendimiento del sistema\n");
+                printf("  exit                                         : Detiene los hilos y cierra limpiamente\n\n");
             }
         }
 
         // ====================================================================
-        // 3. COMANDO: create <nombre> <burst> [prioridad]
+        // 3. COMANDO: create <nombre> <burst> <tam_kb> [prioridad]
         // ====================================================================
         else if (strcmp(cmd, "create") == 0) {
-            if (token_count < 3 || token_count > 4) {
+            if (token_count < 4 || token_count > 5) {
                 printf("[ERROR DE SINTAXIS]: Cantidad o tipo de parametros invalido.\n");
-                printf("Uso correcto: create <nombre> <burst> [prioridad]\n");
-            } 
+                printf("Uso correcto: create <nombre> <burst> <tam_kb> [prioridad]\n");
+            }
             else {
                 char *nombre = tokens[1];
-                char *endptr_burst, *endptr_prio;
+                char *endptr_burst, *endptr_tam, *endptr_prio;
                 long burst = strtol(tokens[2], &endptr_burst, 10);
+                long tam_kb = strtol(tokens[3], &endptr_tam, 10);
 
                 if (*endptr_burst != '\0') {
                     printf("[ERROR DE TIPO]: El tiempo de rafaga (burst) debe ser un numero entero.\n");
                 } else if (burst <= 0) {
                     printf("[ERROR DE PARAMETRO]: El tiempo de rafaga debe ser mayor a 0.\n");
+                } else if (*endptr_tam != '\0') {
+                    printf("[ERROR DE TIPO]: El tamano en KB (tam_kb) debe ser un numero entero.\n");
+                } else if (tam_kb <= 0) {
+                    printf("[ERROR DE PARAMETRO]: El tamano en KB (tam_kb) debe ser mayor a 0.\n");
                 } else {
                     int prioridad = 3;
                     int prioridad_valida = 1;
 
-                    if (token_count == 4) {
-                        long prio = strtol(tokens[3], &endptr_prio, 10);
+                    if (token_count == 5) {
+                        long prio = strtol(tokens[4], &endptr_prio, 10);
                         if (*endptr_prio != '\0') {
                             printf("[ERROR DE TIPO]: La prioridad debe ser un numero entero.\n");
                             prioridad_valida = 0;
@@ -155,10 +164,11 @@ void* cli_thread_func(void* arg) {
                         if (!nuevo) {
                             printf("[ERROR]: Fallo al reservar memoria para el PCB.\n");
                         } else {
+                            mmu_registrar_proceso(nuevo->pid, nuevo->burst_time, (int)tam_kb);
                             nuevo->estado = ESTADO_READY;
                             encolar_ready(nuevo);
-                            printf("[EXITO]: Proceso '%s' creado con PID %d -> Burst: %ld, Prioridad: %d (Arrival: %d)\n",
-                                   nuevo->nombre, nuevo->pid, burst, prioridad, nuevo->arrival_time);
+                            printf("[EXITO]: Proceso '%s' creado con PID %d -> Burst: %ld, Tam: %ld KB, Prioridad: %d (Arrival: %d)\n",
+                                   nuevo->nombre, nuevo->pid, burst, tam_kb, prioridad, nuevo->arrival_time);
                         }
                         pthread_mutex_unlock(&sistema_mutex);
                     }
@@ -503,6 +513,78 @@ void* cli_thread_func(void* arg) {
             }
         }
 
+
+      // ====================================================================
+        // 13. COMANDO: set_repl <FIFO|LRU>
+        // ====================================================================
+        else if (strcmp(cmd, "set_repl") == 0) {
+            if (token_count != 2) {
+                printf("[ERROR DE SINTAXIS]: Parametros invalidos.\n");
+                printf("Uso correcto: set_repl <FIFO|LRU>\n");
+            } else {
+                pthread_mutex_lock(&sistema_mutex);
+                if (mmu_set_politica(tokens[1])) {
+                    printf("[CONFIGURACION]: Politica de reemplazo cambiada a %s.\n", tokens[1]);
+                } else {
+                    printf("[ERROR DE PARAMETRO]: Politica no reconocida. Valores validos: FIFO, LRU.\n");
+                }
+                pthread_mutex_unlock(&sistema_mutex);
+            }
+        }
+
+        // ====================================================================
+        // 14. COMANDO: mem
+        // ====================================================================
+        else if (strcmp(cmd, "mem") == 0) {
+            if (token_count != 1) {
+                printf("[ERROR DE SINTAXIS]: El comando 'mem' no recibe parametros.\n");
+            } else {
+                pthread_mutex_lock(&sistema_mutex);
+                mmu_imprimir_ram();
+                pthread_mutex_unlock(&sistema_mutex);
+            }
+        }
+
+        // ====================================================================
+        // 15. COMANDO: pagetable <PID>
+        // ====================================================================
+        else if (strcmp(cmd, "pagetable") == 0) {
+            if (token_count != 2) {
+                printf("[ERROR DE SINTAXIS]: Parametros insuficientes.\n");
+                printf("Uso correcto: pagetable <PID>\n");
+            } else {
+                char* endptr;
+                long pid = strtol(tokens[1], &endptr, 10);
+                if (*endptr != '\0') {
+                    printf("[ERROR DE TIPO]: El PID debe ser un numero entero positivo.\n");
+                } else if (pid <= 0) {
+                    printf("[ERROR DE PARAMETRO]: El PID debe ser mayor a 0.\n");
+                } else {
+                    pthread_mutex_lock(&sistema_mutex);
+                    PCB* proc = buscar_pcb_global((int)pid);
+                    if (proc == NULL) {
+                        printf("[ERROR]: El proceso con PID %ld no existe en el sistema.\n", pid);
+                    } else if (!mmu_imprimir_pagetable((int)pid)) {
+                        printf("[ERROR]: No se encontro tabla de paginas registrada para el PID %ld.\n", pid);
+                    }
+                    pthread_mutex_unlock(&sistema_mutex);
+                }
+            }
+        }
+
+        // ====================================================================
+        // 16. COMANDO: pagefaults
+        // ====================================================================
+        else if (strcmp(cmd, "pagefaults") == 0) {
+            if (token_count != 1) {
+                printf("[ERROR DE SINTAXIS]: El comando 'pagefaults' no recibe parametros.\n");
+            } else {
+                pthread_mutex_lock(&sistema_mutex);
+                mmu_imprimir_pagefaults();
+                pthread_mutex_unlock(&sistema_mutex);
+            }
+        }
+        
         // ====================================================================
         // COMANDO DESCONOCIDO
         // ====================================================================
