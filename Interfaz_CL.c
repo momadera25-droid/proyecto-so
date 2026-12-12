@@ -113,6 +113,7 @@ void* cli_thread_func(void* arg) {
                 printf("  mem                                          : Muestra el mapa fisico de los 8 marcos de RAM\n");
                 printf("  pagetable <PID>                              : Muestra la Tabla de Paginas y secuencia del PID\n");
                 printf("  pagefaults                                   : Muestra el historial de hits, fallos y reemplazos\n");
+                printf("  gui                                          : Abre la ventana grafica (Raylib) de RAM y eventos en vivo\n");
                 printf("  gantt                                        : Imprime el Diagrama de Gantt acumulado\n");
                 printf("  stats                                        : Despliega las metricas de rendimiento del sistema\n");
                 printf("  exit                                         : Detiene los hilos y cierra limpiamente\n\n");
@@ -582,6 +583,24 @@ void* cli_thread_func(void* arg) {
                 pthread_mutex_lock(&sistema_mutex);
                 mmu_imprimir_pagefaults();
                 pthread_mutex_unlock(&sistema_mutex);
+            }
+        }
+
+        // ====================================================================
+        // 17. COMANDO (BONUS): gui
+        // ====================================================================
+        else if (strcmp(cmd, "gui") == 0) {
+            if (token_count != 1) {
+                printf("[ERROR DE SINTAXIS]: El comando 'gui' no recibe parametros.\n");
+            } else {
+                int res = gui_iniciar();
+                if (res == 1) {
+                    printf("[GUI]: Ventana grafica Raylib iniciada (monitor MMU en vivo).\n");
+                } else if (res == 0) {
+                    printf("[GUI]: La ventana grafica ya se encuentra abierta.\n");
+                } else {
+                    printf("[ERROR]: No se pudo iniciar el hilo de la ventana grafica.\n");
+                }
             }
         }
         

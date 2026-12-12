@@ -46,8 +46,9 @@ int main(void) {
     // 4. El hilo principal espera a que el usuario termine su sesión en la CLI (comando 'exit')
     pthread_join(cli_thread, NULL);
 
-    // 5. Garantizar que el motor de CPU se detenga
+    // 5. Garantizar que el motor de CPU y la ventana GUI (si está abierta) se detengan
     sim_exit = 1;
+    gui_detener();
     pthread_join(cpu_thread, NULL);
 
     // 6. Liberación de memoria dinámica y destrucción limpia del mutex

@@ -181,4 +181,52 @@ void mmu_imprimir_ram(void);
 int mmu_imprimir_pagetable(int pid);
 void mmu_imprimir_pagefaults(void);
 
+/* ============================================================================
+ * SNAPSHOT DE ESTADO PARA LA INTERFAZ GRÁFICA OPCIONAL (BONUS GUI - RAYLIB)
+ * Permite que gui_mmu.c consulte el estado de la RAM, procesos y eventos
+ * recientes bajo sistema_mutex manteniendo el desacoplamiento modular.
+ * ============================================================================
+ */
+#define GUI_MAX_EVENTOS 12
+#define GUI_MAX_PROCESOS 16
+
+typedef struct {
+    int pid;
+    char nombre[50];
+    EstadoProceso estado;
+    int tam_kb;
+    int total_paginas;
+    int marcos_asignados;
+    int tiempo_restante;
+    int burst_time;
+} ProcesoResumenGUI;
+
+typedef struct {
+    MarcoRAM marcos[TOTAL_MARCOS];
+    char nombres_marcos[TOTAL_MARCOS][50];
+    PoliticaReemplazo politica;
+    AlgoritmoSched algoritmo_cpu;
+    int rr_quantum;
+    int clock_ticks;
+    int sim_running;
+    int running_pid;
+    char running_nombre[50];
+    int total_referencias;
+    int total_hits;
+    int total_faults;
+    int total_reemplazos;
+    int ultimo_marco_accedido;
+    int ultimo_tick_evento;
+    int num_eventos;
+    EventoMemoria eventos_recientes[GUI_MAX_EVENTOS]; // Más reciente en índice 0
+    int num_procesos;
+    ProcesoResumenGUI procesos[GUI_MAX_PROCESOS];
+} MMUSnapshot;
+
+// Snapshot de solo lectura para la GUI y control del módulo gráfico (gui_mmu.c)
+void mmu_obtener_snapshot(MMUSnapshot* snap);
+int gui_iniciar(void);
+void gui_detener(void);
+int gui_esta_activa(void);
+
 #endif // KERNEL_H

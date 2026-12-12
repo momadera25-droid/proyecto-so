@@ -566,3 +566,106 @@ void mmu_imprimir_pagefaults(void) {
     printf("- Page Faults       : %d (%.1f%%)\n", total_faults, pct_faults);
     printf("- Total Reemplazos  : %d\n\n", total_reemplazos);
 }
+
+/* ============================================================================
+ * FUNCIÓN: mmu_obtener_snapshot
+ * Copia de forma atómica (el llamador debe poseer sistema_mutex) el estado
+ * actual de la RAM física, métricas, procesos registrados y los últimos
+ * GUI_MAX_EVENTOS eventos de memoria para su renderizado en gui_mmu.c.
+ * ============================================================================
+ */
+void mmu_obtener_snapshot(MMUSnapshot* snap) {
+    if (!snap) return;
+    memset(snap, 0, sizeof(MMUSnapshot));
+
+    // 1. Marcos físicos de RAM y nombre simbólico de su propietario
+    for (int i = 0; i < TOTAL_MARCOS; i++) {
+        snap->marcos[i] = ram_marcos[i];
+        if (ram_marcos[i].ocupado) {
+            PCB* p = buscar_pcb_global(ram_marcos[i].pid);
+            if (p != NULL) {
+                snprintf(snap->nombres_marcos[i], sizeof(snap->nombres_marcos[i]), "%s", p->nombre);
+            } else {
+                snprintf(snap->nombres_marcos[i], sizeof(snap->nombres_marcos[i]), "PID_%d", ram_marcos[i].pid);
+            }
+        } else {
+            snap->nombres_marcos[i][0] = '\0';
+        }
+    }
+
+    // 2. Estado general del kernel y contadores de la MMU
+    snap->politica = politica_actual;
+    snap->algoritmo_cpu = sched_algorithm;
+    snap->rr_quantum = rr_quantum;
+    snap->clock_ticks = clock_ticks;
+    snap->sim_running = sim_running;
+    snap->total_referencias = total_referencias;
+    snap->total_hits = total_hits;
+    snap->total_faults = total_faults;
+    snap->total_reemplazos = total_reemplazos;
+    snap->ultimo_marco_accedido = -1;
+    snap->ultimo_tick_evento = 0;
+
+    if (running_proc != NULL) {
+        snap->running_pid = running_proc->pid;
+        snprintf(snap->running_nombre, sizeof(snap->running_nombre), "%s", running_proc->nombre);
+    } else {
+        snap->running_pid = -1;
+        snprintf(snap->running_nombre, sizeof(snap->running_nombre), "IDLE");
+    }
+
+    // 3. Últimos GUI_MAX_EVENTOS eventos (ordenados del más reciente al más antiguo)
+    int total_ev = 0;
+    for (EventoMemoria* c = log_head; c != NULL; c = c->siguiente) {
+        total_ev++;
+    }
+    int saltar = (total_ev > GUI_MAX_EVENTOS) ? (total_ev - GUI_MAX_EVENTOS) : 0;
+    EventoMemoria* cur_ev = log_head;
+    for (int i = 0; i < saltar && cur_ev != NULL; i++) {
+        cur_ev = cur_ev->siguiente;
+    }
+
+    EventoMemoria tmp_ev[GUI_MAX_EVENTOS];
+    int count = 0;
+    while (cur_ev != NULL && count < GUI_MAX_EVENTOS) {
+        tmp_ev[count] = *cur_ev;
+        tmp_ev[count].siguiente = NULL;
+        count++;
+        cur_ev = cur_ev->siguiente;
+    }
+
+    snap->num_eventos = count;
+    for (int i = 0; i < count; i++) {
+        snap->eventos_recientes[i] = tmp_ev[count - 1 - i];
+    }
+    if (count > 0) {
+        snap->ultimo_marco_accedido = snap->eventos_recientes[0].marco_asignado;
+        snap->ultimo_tick_evento = snap->eventos_recientes[0].tick;
+    }
+
+    // 4. Resumen de procesos vinculados a tablas de páginas
+    PageTable* pt = lista_pagetables;
+    int np = 0;
+    while (pt != NULL && np < GUI_MAX_PROCESOS) {
+        ProcesoResumenGUI* pr = &snap->procesos[np];
+        pr->pid = pt->pid;
+        pr->tam_kb = pt->tam_kb;
+        pr->total_paginas = pt->total_paginas;
+        pr->marcos_asignados = pt->marcos_asignados;
+        pr->burst_time = pt->burst_time;
+
+        PCB* pcb = buscar_pcb_global(pt->pid);
+        if (pcb != NULL) {
+            snprintf(pr->nombre, sizeof(pr->nombre), "%s", pcb->nombre);
+            pr->estado = pcb->estado;
+            pr->tiempo_restante = pcb->tiempo_restante;
+        } else {
+            snprintf(pr->nombre, sizeof(pr->nombre), "PID_%d", pt->pid);
+            pr->estado = ESTADO_TERMINATED;
+            pr->tiempo_restante = 0;
+        }
+        np++;
+        pt = pt->siguiente;
+    }
+    snap->num_procesos = np;
+}
