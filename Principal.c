@@ -3,19 +3,23 @@
 #include <pthread.h>
 #include "kernel.h"
 
-/* ============================================================================
- * PROYECTO SISTEMAS OPERATIVOS - FASE I (UCAB)
- * SIMULADOR DE KERNEL Y GESTOR DE PROCESOS (SHELL & SCHEDULING ENGINE)
+/*
+ * PROYECTO SISTEMAS OPERATIVOS - FASE II (UCAB)
+ * SIMULADOR DE KERNEL, PLANIFICADOR DE CPU Y GESTION DE MEMORIA (MMU)
  * ============================================================================
  * ARCHIVO: Principal.c
  * RESPONSABILIDAD:
- *   - Punto de entrada (main) de la aplicación.
- *   - Inicializa las estructuras globales y el cerrojo de sincronización (mutex).
- *   - Genera de forma concurrente los dos hilos principales POSIX:
- *       1. Hilo CLI: Interfaz interactiva de comandos del usuario.
- *       2. Hilo Motor de Scheduling: Simulación del reloj de CPU y algoritmos.
- *   - Sincroniza la finalización ordenada de ambos hilos y libera los recursos.
- * ============================================================================
+ *   - Punto de entrada (main) de la aplicacion.
+ *   - Inicializa las estructuras globales del kernel, colas, el cerrojo de
+ *     sincronizacion (mutex) y el subsistema de memoria (MMU).
+ *   - Genera de forma concurrente los hilos principales POSIX:
+ *       1. Hilo CLI: Interfaz interactiva de comandos (CPU y memoria/GUI).
+ *       2. Hilo Motor de Scheduling: Reloj de CPU, algoritmos (RR / SRTF)
+ *          y acceso sincronizado a memoria (paginacion bajo demanda).
+ *     (Adicionalmente, el hilo de la GUI con Raylib se lanza bajo demanda
+ *      mediante el comando 'gui' y se detiene ordenadamente al salir).
+ *   - Sincroniza la finalizacion ordenada de los hilos y libera toda la
+ *     memoria dinamica y recursos del kernel y la MMU.
  */
 
 int main(void) {
